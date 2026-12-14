@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
 ROOT = Path(".")
 
@@ -83,6 +84,16 @@ def assert_provider_inventory_negative_controls(center, legacy):
         except AssertionError:
             continue
         raise AssertionError("provider inventory admitted a missing provider or invalid legacy destination")
+
+def assert_provider_sitemap(name, contents):
+    if name.endswith(".xml"):
+        urls = {node.text for node in ET.fromstring(contents).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")}
+    else:
+        urls = set(contents.splitlines())
+    if "https://www.monderman.com/security.html" not in urls:
+        raise AssertionError(f"{name} omits canonical provider page")
+    if "https://www.monderman.com/subprocessors.html" in urls:
+        raise AssertionError(f"{name} includes noncanonical provider compatibility page")
 
 def validate():
     assignment = (ROOT / "assignment-mode.js").read_text(errors="ignore")
@@ -217,8 +228,7 @@ def validate():
     assert_provider_inventory_negative_controls(security, subprocessors)
 
     for sitemap in ["sitemap.xml", "sitemap.txt"]:
-        if "subprocessors.html" not in (ROOT / sitemap).read_text(errors="ignore"):
-            raise AssertionError(f"{sitemap} omits subprocessors page")
+        assert_provider_sitemap(sitemap, (ROOT / sitemap).read_text())
 
     forbidden = [
         "nothing links this response back to you",
